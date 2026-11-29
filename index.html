@@ -4409,7 +4409,7 @@
             const endIndex = Math.min(startIndex + ITEMS_PER_PAGE, totalItems);
             const paginatedItems = filtered.slice(startIndex, endIndex);
 
-            container.innerHTML = paginatedItems.map((member, idx) => {
+		container.innerHTML = paginatedItems.map((member, idx) => {
                 const rowNumber = startIndex + idx + 1;
                 const l303Count = Object.keys(getL303Map(member)).length;
                 const l305Count = Object.keys(member.l305 || {}).length;
@@ -4442,9 +4442,7 @@
                     let b304Style = 'bg-amber-50 text-amber-700 border-amber-200';
                     if (status304 === 'Approved') b304Style = 'bg-purple-50 text-purple-700 border-purple-200';
                     else if (status304 === 'For Follow-up') b304Style = 'bg-rose-50 text-rose-700 border-rose-200';
-
                     const badge304Text = formatEf304BadgeLabel('304', status304, member.ref304 || '', getMember304Year(member));
-
                     badge304Html = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold border ${b304Style}">${escapeHtml(badge304Text)}</span>`;
                 }
 
@@ -4487,8 +4485,8 @@
                 }
 
                 const inactiveBadgeHtml = isInactive
-                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-200"><span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span> Inactive (1mo+)</span>`
-                    : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Active</span>`;
+                    ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200 whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span> Inactive</span>`
+                    : `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Active</span>`;
 
                 const avatarHtml = member.picDataUrl
                     ? `<button type="button" onclick="openPicModal('${member.id}')" title="View Member Picture" class="w-12 h-12 rounded-2xl overflow-hidden border-2 border-white shadow-sm shrink-0 cursor-pointer hover:ring-2 hover:ring-indigo-400 transition bg-slate-100">
@@ -4497,6 +4495,19 @@
                     : `<button type="button" onclick="${isAdmin ? `triggerQuickPicUpload('${member.id}')` : ''}" title="${isAdmin ? 'Click to upload Member Picture' : 'No picture uploaded'}" class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center font-bold text-sm shrink-0 ${isAdmin ? 'cursor-pointer hover:bg-indigo-100' : 'cursor-default'} transition">
                         ${getInitials(member.fullName)}
                        </button>`;
+
+                const profileBlockHtml = `
+                    <div class="flex flex-col items-center text-center shrink-0 gap-1">
+                        ${inactiveBadgeHtml}
+                        ${avatarHtml}
+                        <div class="flex flex-col items-center leading-tight mt-0.5">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-extrabold border ${pTheme.badge}">
+                                ${escapeHtml(member.purok)}
+                            </span>
+                            <span class="text-[10px] font-semibold text-slate-500 mt-0.5">${escapeHtml(member.purokGrupo)}</span>
+                        </div>
+                    </div>
+                `;
 
                 const hasNotes = !!(member.notes && member.notes.trim().length > 0);
                 const notesHtml = hasNotes
@@ -4512,11 +4523,13 @@
                 return `
                     <div class="bg-white rounded-2xl border border-slate-200/90 ${pTheme.cardBorder} p-4 sm:p-5 shadow-xs hover:shadow-md transition">
                         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                            <div class="flex items-start gap-3 min-w-0 flex-1">
+                            <div class="flex items-start gap-3.5 min-w-0 flex-1">
                                 <div class="w-7 h-12 flex items-center justify-center shrink-0">
                                     <span class="inline-flex items-center justify-center min-w-[26px] h-6 px-1.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 text-xs font-extrabold">${rowNumber}.</span>
                                 </div>
-                                ${avatarHtml}
+                                
+                                ${profileBlockHtml}
+
                                 <div class="min-w-0 flex-1">
                                     <div class="flex items-center gap-2 flex-wrap">
                                         <h3 class="text-base font-bold text-slate-900 break-words leading-snug">${escapeHtml(member.fullName)}</h3>
@@ -4524,13 +4537,8 @@
                                             ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-100 text-purple-800 border border-purple-200">Sinusubok</span>`
                                             : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-200">Doktrina</span>`
                                         }
-                                        ${inactiveBadgeHtml}
                                     </div>
                                     <div class="flex items-center gap-2 mt-1.5 flex-wrap">
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-extrabold border ${pTheme.badge}">
-                                            ${escapeHtml(member.purok)}
-                                        </span>
-                                        <span class="text-xs font-semibold text-slate-500">${escapeHtml(member.purokGrupo)}</span>
                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold border ${efBadgeStyle}">
                                             ${escapeHtml(efBadgeText)}
                                         </span>
@@ -4603,7 +4611,6 @@
                     </div>
                 `;
             }).join('');
-
             renderPaginationControls(totalItems, totalPages, startIndex + 1, endIndex);
             lucide.createIcons();
         }
