@@ -655,6 +655,14 @@
             </div>
         </section>
 
+        <!-- Top Pagination Controls -->
+        <section id="topPaginationContainer" class="hidden flex-col sm:flex-row items-center justify-between gap-2.5 bg-white rounded-2xl border border-slate-200 px-4 py-2.5 shadow-xs">
+            <div id="topPaginationInfo" class="text-xs font-semibold text-slate-600">
+                Showing 1–10 of 0 members
+            </div>
+            <div id="topPaginationControls" class="flex items-center gap-1.5 flex-wrap justify-center"></div>
+        </section>
+
         <!-- Member Cards List -->
         <section id="membersContainer" class="space-y-3"></section>
 
@@ -2054,12 +2062,19 @@
         }
 
         function getDatesForIsoWeek(year, week) {
-            const jan1 = new Date(year, 0, 1);
-            const week1Sunday = new Date(jan1);
-            week1Sunday.setDate(jan1.getDate() - jan1.getDay());
+            const baseYear = Number(year) || new Date().getFullYear();
+            const baseWeek = Number(week) || 1;
 
-            const targetSunday = new Date(week1Sunday);
-            targetSunday.setDate(week1Sunday.getDate() + (week - 1) * 7);
+            const jan1 = new Date(baseYear, 0, 1);
+            const week1Sunday = new Date(jan1.getFullYear(), jan1.getMonth(), jan1.getDate() - jan1.getDay());
+
+            const buildShiftedDate = (dayOffset) => {
+                return new Date(
+                    week1Sunday.getFullYear(),
+                    week1Sunday.getMonth(),
+                    week1Sunday.getDate() + ((baseWeek - 1) * 7) + dayOffset
+                );
+            };
 
             const formatUs = (d) => {
                 const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -2072,17 +2087,43 @@
                 return d.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
             };
 
-            // US Standard Week: Sun (+0), Mon (+1), Tue (+2), Wed (+3), Thu (+4), Fri (+5), Sat (+6)
-            const sun = new Date(targetSunday);
-            const wed = new Date(targetSunday); wed.setDate(targetSunday.getDate() + 3);
-            const thu = new Date(targetSunday); thu.setDate(targetSunday.getDate() + 4);
-            const sat = new Date(targetSunday); sat.setDate(targetSunday.getDate() + 6);
+            // Hiwalay na Date instances (walang mutation ng parehong Date object)
+            const wedDate = buildShiftedDate(3);
+            const thuDate = new Date(wedDate.getFullYear(), wedDate.getMonth(), wedDate.getDate() + 1);
+            const satDate = buildShiftedDate(6);
+            const sunDate = new Date(satDate.getFullYear(), satDate.getMonth(), satDate.getDate() + 1);
+
+            const buildSortedChoices = (pairs) => {
+                return pairs
+                    .map(({ prefix, dateObj }) => ({
+                        value: formatUs(dateObj),
+                        label: `${prefix} • ${formatShort(dateObj)} (${formatUs(dateObj)})`,
+                        date: new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()).getTime()
+                    }))
+                    .sort((a, b) => a.date - b.date);
+            };
+
+            const mwChoices = buildSortedChoices([
+                { prefix: 'Wed', dateObj: wedDate },
+                { prefix: 'Thu', dateObj: thuDate }
+            ]);
+
+            const weChoices = buildSortedChoices([
+                { prefix: 'Sat', dateObj: satDate },
+                { prefix: 'Sun', dateObj: sunDate }
+            ]);
 
             return {
-                wedUs: formatUs(wed), wedShort: formatShort(wed),
-                thuUs: formatUs(thu), thuShort: formatShort(thu),
-                satUs: formatUs(sat), satShort: formatShort(sat),
-                sunUs: formatUs(sun), sunShort: formatShort(sun)
+                wedUs: formatUs(wedDate),
+                wedShort: formatShort(wedDate),
+                thuUs: formatUs(thuDate),
+                thuShort: formatShort(thuDate),
+                satUs: formatUs(satDate),
+                satShort: formatShort(satDate),
+                sunUs: formatUs(sunDate),
+                sunShort: formatShort(sunDate),
+                mwChoices,
+                weChoices
             };
         }
 
@@ -4348,12 +4389,17 @@
                 return (a.fullName || '').localeCompare(b.fullName || '');
             });
 
+            const topPaginationContainer = document.getElementById('topPaginationContainer');
             if (filtered.length === 0) {
                 container.innerHTML = '';
                 emptyState.classList.remove('hidden');
                 if (paginationContainer) {
                     paginationContainer.classList.add('hidden');
                     paginationContainer.classList.remove('flex');
+                }
+                if (topPaginationContainer) {
+                    topPaginationContainer.classList.add('hidden');
+                    topPaginationContainer.classList.remove('flex');
                 }
                 lucide.createIcons();
                 return;
@@ -4369,7 +4415,8 @@
             const endIndex = Math.min(startIndex + ITEMS_PER_PAGE, totalItems);
             const paginatedItems = filtered.slice(startIndex, endIndex);
 
-            container.innerHTML = paginatedItems.map(member => {
+            container.innerHTML = paginatedItems.map((member, idx) => {
+                const rowNumber = startIndex + idx + 1;
                 const l303Count = Object.keys(getL303Map(member)).length;
                 const l305Count = Object.keys(member.l305 || {}).length;
                 const c309Count = getMember309TotalCount(member);
@@ -4471,7 +4518,10 @@
                 return `
                     <div class="bg-white rounded-2xl border border-slate-200/90 ${pTheme.cardBorder} p-4 sm:p-5 shadow-xs hover:shadow-md transition">
                         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                            <div class="flex items-start gap-3.5 min-w-0 flex-1">
+                            <div class="flex items-start gap-3 min-w-0 flex-1">
+                                <div class="w-7 h-12 flex items-center justify-center shrink-0">
+                                    <span class="inline-flex items-center justify-center min-w-[26px] h-6 px-1.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 text-xs font-extrabold">${rowNumber}.</span>
+                                </div>
                                 ${avatarHtml}
                                 <div class="min-w-0 flex-1">
                                     <div class="flex items-center gap-2 flex-wrap">
@@ -4565,22 +4615,30 @@
         }
 
         function renderPaginationControls(totalItems, totalPages, startNum, endNum) {
-            const paginationContainer = document.getElementById('paginationContainer');
-            const paginationInfo = document.getElementById('paginationInfo');
-            const paginationControls = document.getElementById('paginationControls');
-
-            if (!paginationContainer || !paginationInfo || !paginationControls) return;
+            const containers = [
+                {
+                    wrap: document.getElementById('topPaginationContainer'),
+                    info: document.getElementById('topPaginationInfo'),
+                    controls: document.getElementById('topPaginationControls')
+                },
+                {
+                    wrap: document.getElementById('paginationContainer'),
+                    info: document.getElementById('paginationInfo'),
+                    controls: document.getElementById('paginationControls')
+                }
+            ];
 
             if (totalItems === 0) {
-                paginationContainer.classList.add('hidden');
-                paginationContainer.classList.remove('flex');
+                containers.forEach(({ wrap }) => {
+                    if (wrap) {
+                        wrap.classList.add('hidden');
+                        wrap.classList.remove('flex');
+                    }
+                });
                 return;
             }
 
-            paginationContainer.classList.remove('hidden');
-            paginationContainer.classList.add('flex');
-
-            paginationInfo.textContent = `Showing ${startNum}–${endNum} of ${totalItems} member${totalItems === 1 ? '' : 's'} (Page ${currentPage} of ${totalPages})`;
+            const infoText = `Showing ${startNum}–${endNum} of ${totalItems} member${totalItems === 1 ? '' : 's'} (Page ${currentPage} of ${totalPages})`;
 
             let controlsHtml = '';
 
@@ -4626,7 +4684,13 @@
                 </button>
             `;
 
-            paginationControls.innerHTML = controlsHtml;
+            containers.forEach(({ wrap, info, controls }) => {
+                if (!wrap || !info || !controls) return;
+                wrap.classList.remove('hidden');
+                wrap.classList.add('flex');
+                info.textContent = infoText;
+                controls.innerHTML = controlsHtml;
+            });
         }
 
         function triggerQuickPicUpload(memberId) {
@@ -5437,6 +5501,18 @@
                     const hasCustomMw = mwVal && ![dates.wedUs, dates.thuUs, 'Absent', 'Approved'].includes(mwVal);
                     const hasCustomWe = weVal && ![dates.satUs, dates.sunUs, 'Absent', 'Approved'].includes(weVal);
 
+                    const mwOptionsHtml = dates.mwChoices.map(choice => `
+                        <option value="${choice.value}" ${mwSelectVal === choice.value ? 'selected' : ''} class="bg-white text-slate-900">
+                            ${escapeHtml(choice.label)}
+                        </option>
+                    `).join('');
+
+                    const weOptionsHtml = dates.weChoices.map(choice => `
+                        <option value="${choice.value}" ${weSelectVal === choice.value ? 'selected' : ''} class="bg-white text-slate-900">
+                            ${escapeHtml(choice.label)}
+                        </option>
+                    `).join('');
+
                     html += `
                         <div class="p-3 rounded-xl border ${cardBg} transition flex flex-col justify-between gap-2.5">
                             <div class="flex items-center justify-between border-b border-slate-200/70 pb-1.5">
@@ -5452,8 +5528,7 @@
                                     </div>
                                     <select onchange="set309Slot(${w}, 'mw', this.value)" ${!isAdmin ? 'disabled' : ''} class="w-full px-2.5 py-1.5 rounded-lg border text-xs ${mwSelectStyle} focus:outline-none focus:ring-2 focus:ring-emerald-500/30 ${isAdmin ? 'cursor-pointer' : 'cursor-not-allowed'}">
                                         <option value="" class="bg-white text-slate-700">-- Select MW Date --</option>
-                                        <option value="${dates.wedUs}" ${mwSelectVal === dates.wedUs ? 'selected' : ''} class="bg-white text-slate-900">Wed • ${dates.wedShort} (${dates.wedUs})</option>
-                                        <option value="${dates.thuUs}" ${mwSelectVal === dates.thuUs ? 'selected' : ''} class="bg-white text-slate-900">Thu • ${dates.thuShort} (${dates.thuUs})</option>
+                                        ${mwOptionsHtml}
                                         <option value="Approved" ${mwSelectVal === 'Approved' ? 'selected' : ''} class="bg-white text-sky-700 font-bold">Approved</option>
                                         <option value="Absent" ${mwSelectVal === 'Absent' ? 'selected' : ''} class="bg-white text-rose-700 font-bold">Absent</option>
                                         ${hasCustomMw ? `<option value="${escapeHtml(mwVal)}" selected class="bg-white text-slate-900">${escapeHtml(displayDateString(mwVal))}</option>` : ''}
@@ -5467,8 +5542,7 @@
                                     </div>
                                     <select onchange="set309Slot(${w}, 'we', this.value)" ${!isAdmin ? 'disabled' : ''} class="w-full px-2.5 py-1.5 rounded-lg border text-xs ${weSelectStyle} focus:outline-none focus:ring-2 focus:ring-emerald-500/30 ${isAdmin ? 'cursor-pointer' : 'cursor-not-allowed'}">
                                         <option value="" class="bg-white text-slate-700">-- Select WE Date --</option>
-                                        <option value="${dates.satUs}" ${weSelectVal === dates.satUs ? 'selected' : ''} class="bg-white text-slate-900">Sat • ${dates.satShort} (${dates.satUs})</option>
-                                        <option value="${dates.sunUs}" ${weSelectVal === dates.sunUs ? 'selected' : ''} class="bg-white text-slate-900">Sun • ${dates.sunShort} (${dates.sunUs})</option>
+                                        ${weOptionsHtml}
                                         <option value="Approved" ${weSelectVal === 'Approved' ? 'selected' : ''} class="bg-white text-sky-700 font-bold">Approved</option>
                                         <option value="Absent" ${weSelectVal === 'Absent' ? 'selected' : ''} class="bg-white text-rose-700 font-bold">Absent</option>
                                         ${hasCustomWe ? `<option value="${escapeHtml(weVal)}" selected class="bg-white text-slate-900">${escapeHtml(displayDateString(weVal))}</option>` : ''}
