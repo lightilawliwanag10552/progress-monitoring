@@ -1907,13 +1907,7 @@
             const d = new Date(refDate);
             const info = getUSWeekInfo(d);
             let yr = info.year;
-            let wk = info.week;
-            const day = d.getDay();
-            const afterSunday4Pm = (day === 0) && (d.getHours() > 16 || (d.getHours() === 16 && d.getMinutes() >= 0));
-
-            if (!afterSunday4Pm) {
-                wk -= 1;
-            }
+            let wk = info.week - 1; // Strict 1-week delay
 
             if (wk < 1) {
                 yr -= 1;
