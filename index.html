@@ -1861,9 +1861,45 @@
             return byYear;
         }
 
+        function getUSWeeksInYear(year) {
+            const y = Number(year) || new Date().getFullYear();
+            const jan1 = new Date(y, 0, 1);
+            const jan1Day = jan1.getDay(); // 0 = Sunday, ..., 6 = Saturday
+            const isLeap = (y % 4 === 0 && y % 100 !== 0) || (y % 400 === 0);
+            // US / North American system: Week 1 contains Jan 1 (Sun-Sat).
+            // A year has 53 weeks only if Jan 1 falls on Saturday (6), or Friday (5) in a leap year.
+            if (jan1Day === 6 || (isLeap && jan1Day === 5)) {
+                return 53;
+            }
+            return 52;
+        }
+
+        function getUSWeekInfo(d) {
+            const date = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+            const year = date.getFullYear();
+
+            // Check if date falls into next year's Week 1 (the Sunday-Saturday week containing Jan 1 of year + 1)
+            const nextJan1 = new Date(year + 1, 0, 1);
+            const nextWeek1Sunday = new Date(nextJan1);
+            nextWeek1Sunday.setDate(nextJan1.getDate() - nextJan1.getDay());
+            if (date >= nextWeek1Sunday) {
+                return { year: year + 1, week: 1 };
+            }
+
+            // Otherwise, calculate from current year's Week 1 Sunday (the Sunday on or before Jan 1)
+            const jan1 = new Date(year, 0, 1);
+            const week1Sunday = new Date(jan1);
+            week1Sunday.setDate(jan1.getDate() - jan1.getDay());
+            const diffDays = Math.round((date - week1Sunday) / 86400000);
+            const week = Math.floor(diffDays / 7) + 1;
+            return { year, week };
+        }
+
         function getLatestCutoff309Week(refDate = new Date()) {
             const d = new Date(refDate);
-            let wk = getIsoWeekNumber(d);
+            const info = getUSWeekInfo(d);
+            let yr = info.year;
+            let wk = info.week;
             const day = d.getDay();
             const afterSunday4Pm = (day === 0) && (d.getHours() > 16 || (d.getHours() === 16 && d.getMinutes() >= 0));
 
@@ -1872,40 +1908,28 @@
             }
 
             if (wk < 1) {
-                const prevYearLastDay = new Date(d.getFullYear() - 1, 11, 28);
-                return {
-                    year: prevYearLastDay.getFullYear(),
-                    week: getIsoWeekNumber(prevYearLastDay)
-                };
+                yr -= 1;
+                wk = getUSWeeksInYear(yr);
             }
 
             return {
-                year: d.getFullYear(),
+                year: yr,
                 week: wk
             };
         }
 
         function getIsoWeekNumber(d) {
-            const target = new Date(d.valueOf());
-            const dayNr = (d.getDay() + 6) % 7;
-            target.setDate(target.getDate() - dayNr + 3);
-            const firstThursday = target.valueOf();
-            target.setMonth(0, 1);
-            if (target.getDay() !== 4) {
-                target.setMonth(0, 1 + ((4 - target.getDay()) + 7) % 7);
-            }
-            return 1 + Math.ceil((firstThursday - target) / 604800000);
+            return getUSWeekInfo(d).week;
         }
 
         function getIsoWeekStartTimestamp(year, week) {
-            const jan4 = new Date(year, 0, 4);
-            const dayOfWeek = jan4.getDay() || 7;
-            const week1Monday = new Date(jan4);
-            week1Monday.setDate(jan4.getDate() - dayOfWeek + 1);
-            const targetMonday = new Date(week1Monday);
-            targetMonday.setDate(week1Monday.getDate() + (week - 1) * 7);
-            targetMonday.setHours(0, 0, 0, 0);
-            return targetMonday.getTime();
+            const jan1 = new Date(year, 0, 1);
+            const week1Sunday = new Date(jan1);
+            week1Sunday.setDate(jan1.getDate() - jan1.getDay());
+            const targetSunday = new Date(week1Sunday);
+            targetSunday.setDate(week1Sunday.getDate() + (week - 1) * 7);
+            targetSunday.setHours(0, 0, 0, 0);
+            return targetSunday.getTime();
         }
 
         function extractWeekNumber(text) {
@@ -2030,13 +2054,12 @@
         }
 
         function getDatesForIsoWeek(year, week) {
-            const jan4 = new Date(year, 0, 4);
-            const dayOfWeek = jan4.getDay() || 7;
-            const week1Monday = new Date(jan4);
-            week1Monday.setDate(jan4.getDate() - dayOfWeek + 1);
+            const jan1 = new Date(year, 0, 1);
+            const week1Sunday = new Date(jan1);
+            week1Sunday.setDate(jan1.getDate() - jan1.getDay());
 
-            const targetMonday = new Date(week1Monday);
-            targetMonday.setDate(week1Monday.getDate() + (week - 1) * 7);
+            const targetSunday = new Date(week1Sunday);
+            targetSunday.setDate(week1Sunday.getDate() + (week - 1) * 7);
 
             const formatUs = (d) => {
                 const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -2049,10 +2072,11 @@
                 return d.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
             };
 
-            const wed = new Date(targetMonday); wed.setDate(targetMonday.getDate() + 2);
-            const thu = new Date(targetMonday); thu.setDate(targetMonday.getDate() + 3);
-            const sat = new Date(targetMonday); sat.setDate(targetMonday.getDate() + 5);
-            const sun = new Date(targetMonday); sun.setDate(targetMonday.getDate() + 6);
+            // US Standard Week: Sun (+0), Mon (+1), Tue (+2), Wed (+3), Thu (+4), Fri (+5), Sat (+6)
+            const sun = new Date(targetSunday);
+            const wed = new Date(targetSunday); wed.setDate(targetSunday.getDate() + 3);
+            const thu = new Date(targetSunday); thu.setDate(targetSunday.getDate() + 4);
+            const sat = new Date(targetSunday); sat.setDate(targetSunday.getDate() + 6);
 
             return {
                 wedUs: formatUs(wed), wedShort: formatShort(wed),
@@ -2167,7 +2191,7 @@
                         const datesToCheck = [slot?.mw, slot?.we].filter(x => x && x !== 'Absent' && x !== 'Approved');
                         for (const dateVal of datesToCheck) {
                             const d = parseUsOrIsoDate(dateVal);
-                            if (d && d.getFullYear() === currentYr && getIsoWeekNumber(d) === Number(weekNum)) {
+                            if (d && getUSWeekInfo(d).year === currentYr && getUSWeekInfo(d).week === Number(weekNum)) {
                                 return true;
                             }
                         }
@@ -2209,11 +2233,11 @@
                         if (!item || typeof item !== 'object') return;
                         if (item.mw && item.mw !== 'Absent' && item.mw !== 'Approved' && item.mw.includes('-')) {
                             const d = parseUsOrIsoDate(item.mw);
-                            if (d && d.getFullYear() === currentYr && getIsoWeekNumber(d) === Number(weekNum)) hasMw = true;
+                            if (d && getUSWeekInfo(d).year === currentYr && getUSWeekInfo(d).week === Number(weekNum)) hasMw = true;
                         }
                         if (item.we && item.we !== 'Absent' && item.we !== 'Approved' && item.we.includes('-')) {
                             const d = parseUsOrIsoDate(item.we);
-                            if (d && d.getFullYear() === currentYr && getIsoWeekNumber(d) === Number(weekNum)) hasWe = true;
+                            if (d && getUSWeekInfo(d).year === currentYr && getUSWeekInfo(d).week === Number(weekNum)) hasWe = true;
                         }
                     });
                 });
@@ -2452,7 +2476,7 @@
                         modalYrSel.innerHTML = getAvailableWeekYears().map(y => `<option value="${y}" ${y === selectedEfCardYear ? 'selected' : ''}>${y}</option>`).join('');
                     }
                     if (nextWeekBtn) {
-                        const disableNext = isCurrentYr ? weekOffsetEF >= 0 : (currentWeekNum + weekOffsetEF) >= 53;
+                        const disableNext = isCurrentYr ? weekOffsetEF >= 0 : (currentWeekNum + weekOffsetEF) >= getUSWeeksInYear(selectedEfCardYear);
                         nextWeekBtn.style.opacity = disableNext ? '0.3' : '1';
                         nextWeekBtn.style.pointerEvents = disableNext ? 'none' : 'auto';
                     }
@@ -2479,7 +2503,7 @@
                         modalYrSel.innerHTML = getAvailableWeekYears().map(y => `<option value="${y}" ${y === selected304CardYear ? 'selected' : ''}>${y}</option>`).join('');
                     }
                     if (nextWeekBtn) {
-                        const disableNext = isCurrentYr ? weekOffset304 >= 0 : (currentWeekNum + weekOffset304) >= 53;
+                        const disableNext = isCurrentYr ? weekOffset304 >= 0 : (currentWeekNum + weekOffset304) >= getUSWeeksInYear(selected304CardYear);
                         nextWeekBtn.style.opacity = disableNext ? '0.3' : '1';
                         nextWeekBtn.style.pointerEvents = disableNext ? 'none' : 'auto';
                     }
@@ -2990,7 +3014,7 @@
                 }
             } else if (cardType === 'EF') {
                 const currentYr = new Date().getFullYear();
-                const maxTargetWk = selectedEfCardYear < currentYr ? 53 : currentWeekNum;
+                const maxTargetWk = selectedEfCardYear < currentYr ? getUSWeeksInYear(selectedEfCardYear) : currentWeekNum;
                 const newOffset = weekOffsetEF + delta;
                 const candidateWk = currentWeekNum + newOffset;
                 if (candidateWk >= 1 && candidateWk <= maxTargetWk) {
@@ -2998,7 +3022,7 @@
                 }
             } else if (cardType === '304') {
                 const currentYr = new Date().getFullYear();
-                const maxTargetWk = selected304CardYear < currentYr ? 53 : currentWeekNum;
+                const maxTargetWk = selected304CardYear < currentYr ? getUSWeeksInYear(selected304CardYear) : currentWeekNum;
                 const newOffset = weekOffset304 + delta;
                 const candidateWk = currentWeekNum + newOffset;
                 if (candidateWk >= 1 && candidateWk <= maxTargetWk) {
@@ -3203,19 +3227,31 @@
             }
         }
 
+        function refreshWeekOptionsForYear(weekSelectId, yearVal) {
+            const el = document.getElementById(weekSelectId);
+            if (!el) return;
+            const prevVal = el.value;
+            const maxWeeks = yearVal ? getUSWeeksInYear(Number(yearVal)) : 52;
+            let opts = '<option value="">Wk —</option>';
+            for (let w = 1; w <= maxWeeks; w++) {
+                opts += `<option value="Week ${w}">Week ${w}</option>`;
+            }
+            el.innerHTML = opts;
+            const prevWkNum = extractWeekNumber(prevVal);
+            if (prevWkNum && prevWkNum <= maxWeeks) {
+                el.value = `Week ${prevWkNum}`;
+            } else {
+                el.value = '';
+            }
+        }
+
         function populateWeekDropdowns() {
+            const currentYr = new Date().getFullYear();
             const ids = ['inputEfWeekSelect', 'input304WeekSelect'];
             ids.forEach(id => {
-                const el = document.getElementById(id);
-                if (!el) return;
-                let opts = '<option value="">Wk —</option>';
-                for (let w = 1; w <= 53; w++) {
-                    opts += `<option value="Week ${w}">Week ${w}</option>`;
-                }
-                el.innerHTML = opts;
+                refreshWeekOptionsForYear(id, currentYr);
             });
 
-            const currentYr = new Date().getFullYear();
             const yearIds = ['inputEfYearSelect', 'input304YearSelect'];
             yearIds.forEach(id => {
                 const el = document.getElementById(id);
@@ -3233,15 +3269,19 @@
             const ySel = document.getElementById(yearSelectId);
             const inp = document.getElementById(inputId);
             if (!inp) return;
-            const wkVal = wSel ? wSel.value : '';
             const yrVal = ySel ? ySel.value : '';
+            if (yrVal) {
+                refreshWeekOptionsForYear(weekSelectId, yrVal);
+            }
+            const wkVal = wSel ? wSel.value : '';
             if (wkVal && yrVal) {
                 inp.value = `${wkVal} • ${yrVal}`;
             } else if (wkVal) {
                 inp.value = wkVal;
             } else if (yrVal) {
                 const existingWk = extractWeekNumber(inp.value);
-                inp.value = existingWk ? `Week ${existingWk} • ${yrVal}` : yrVal;
+                const maxW = getUSWeeksInYear(Number(yrVal));
+                inp.value = (existingWk && existingWk <= maxW) ? `Week ${existingWk} • ${yrVal}` : yrVal;
             }
         }
 
@@ -3859,7 +3899,7 @@
 
             const nextBtnEF = document.getElementById('nextBtnEF');
             if (nextBtnEF) {
-                const disableNextEf = selectedEfCardYear === currentYr ? weekOffsetEF >= 0 : targetWeekEF >= 53;
+                const disableNextEf = selectedEfCardYear === currentYr ? weekOffsetEF >= 0 : targetWeekEF >= getUSWeeksInYear(selectedEfCardYear);
                 nextBtnEF.style.opacity = disableNextEf ? '0.3' : '1';
                 nextBtnEF.style.pointerEvents = disableNextEf ? 'none' : 'auto';
             }
@@ -3896,7 +3936,7 @@
 
             const nextBtn304 = document.getElementById('nextBtn304');
             if (nextBtn304) {
-                const disableNext304 = selected304CardYear === currentYr ? weekOffset304 >= 0 : targetWeek304 >= 53;
+                const disableNext304 = selected304CardYear === currentYr ? weekOffset304 >= 0 : targetWeek304 >= getUSWeeksInYear(selected304CardYear);
                 nextBtn304.style.opacity = disableNext304 ? '0.3' : '1';
                 nextBtn304.style.pointerEvents = disableNext304 ? 'none' : 'auto';
             }
@@ -4196,7 +4236,7 @@
                 wk--;
                 if (wk < 1) {
                     yr--;
-                    wk = getIsoWeekNumber(new Date(yr, 11, 28));
+                    wk = getUSWeeksInYear(yr);
                 }
             }
 
@@ -4646,6 +4686,7 @@
             document.getElementById('inputEfStatus').value = 'Approved';
             document.getElementById('inputEfWeekSelect').value = '';
             document.getElementById('inputEfYearSelect').value = String(new Date().getFullYear());
+            refreshWeekOptionsForYear('inputEfWeekSelect', new Date().getFullYear());
             document.getElementById('inputEfRef').value = '';
             document.getElementById('inputInitial309').value = 0;
             document.getElementById('inputNotes').value = '';
@@ -4653,6 +4694,7 @@
             document.getElementById('input304Approved').value = 'Pending';
             document.getElementById('input304WeekSelect').value = '';
             document.getElementById('input304YearSelect').value = String(new Date().getFullYear());
+            refreshWeekOptionsForYear('input304WeekSelect', new Date().getFullYear());
             document.getElementById('input304Ref').value = '';
             set304FieldLockedState(true);
 
@@ -4686,8 +4728,9 @@
             document.getElementById('inputEfRef').value = member.efRef || '';
             const efWkNum = extractWeekNumber(member.efRef || '');
             const efYrNum = extractYearFromRef(member.efRef || '', member.efStatus === 'Approved' ? getMemberEfYear(member) : null);
-            document.getElementById('inputEfWeekSelect').value = efWkNum ? `Week ${efWkNum}` : '';
             document.getElementById('inputEfYearSelect').value = efYrNum ? String(efYrNum) : '';
+            refreshWeekOptionsForYear('inputEfWeekSelect', efYrNum || new Date().getFullYear());
+            document.getElementById('inputEfWeekSelect').value = efWkNum ? `Week ${efWkNum}` : '';
             document.getElementById('inputInitial309').value = getMember309TotalCount(member);
             document.getElementById('inputNotes').value = member.notes || '';
 
@@ -4698,8 +4741,9 @@
             document.getElementById('input304Ref').value = member.ref304 || '';
             const w304Num = extractWeekNumber(member.ref304 || '');
             const y304Num = extractYearFromRef(member.ref304 || '', member.status304 === 'Approved' ? getMember304Year(member) : null);
-            document.getElementById('input304WeekSelect').value = w304Num ? `Week ${w304Num}` : '';
             document.getElementById('input304YearSelect').value = y304Num ? String(y304Num) : '';
+            refreshWeekOptionsForYear('input304WeekSelect', y304Num || new Date().getFullYear());
+            document.getElementById('input304WeekSelect').value = w304Num ? `Week ${w304Num}` : '';
 
             const isAllDone = isMemberForBaptism(member);
             setBaptismFieldLockedState(!isAllDone);
@@ -5347,7 +5391,8 @@
                 const yearWeeksMap = (member.c309 && member.c309[selectedYear]) || {};
 
                 let html = '';
-                for (let w = 1; w <= 53; w++) {
+                const maxWeeksInSelectedYear = getUSWeeksInYear(selectedYear);
+                for (let w = 1; w <= maxWeeksInSelectedYear; w++) {
                     const dates = getDatesForIsoWeek(selectedYear, w);
                     const entry = yearWeeksMap[w] || { mw: '', we: '' };
                     const mwVal = entry.mw || '';
@@ -5536,7 +5581,8 @@
                 member.c309[yr] = member.c309[yr] || {};
                 let currentTotal = getMember309RawCount(member);
                 let needed = Math.max(0, 48 - currentTotal);
-                for (let w = 1; w <= 53 && needed > 0; w++) {
+                const maxWeeksInYr = getUSWeeksInYear(yr);
+                for (let w = 1; w <= maxWeeksInYr && needed > 0; w++) {
                     const dates = getDatesForIsoWeek(yr, w);
                     if (!member.c309[yr][w]) member.c309[yr][w] = { mw: '', we: '' };
                     if ((!member.c309[yr][w].mw || member.c309[yr][w].mw === 'Absent' || member.c309[yr][w].mw === 'Approved') && needed > 0) {
