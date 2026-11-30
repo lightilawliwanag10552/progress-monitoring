@@ -2252,30 +2252,12 @@
             let hasMw = false;
             let hasWe = false;
 
+            // Kunin nang direkta at eksakto sa current year at weekNum slot lamang
             const yearWeeks = byYear[currentYr] || {};
             const entry = yearWeeks[weekNum];
             if (entry && typeof entry === 'object') {
                 if (entry.mw && entry.mw !== 'Absent' && entry.mw !== 'Approved') hasMw = true;
                 if (entry.we && entry.we !== 'Absent' && entry.we !== 'Approved') hasWe = true;
-            }
-
-            if (!hasMw || !hasWe) {
-                Object.keys(byYear).forEach(yrKey => {
-                    const weeksMap = byYear[yrKey] || {};
-                    Object.keys(weeksMap).forEach(wk => {
-                        if (Number(yrKey) === currentYr && Number(wk) === Number(weekNum)) return;
-                        const item = weeksMap[wk];
-                        if (!item || typeof item !== 'object') return;
-                        if (item.mw && item.mw !== 'Absent' && item.mw !== 'Approved' && item.mw.includes('-')) {
-                            const d = parseUsOrIsoDate(item.mw);
-                            if (d && getUSWeekInfo(d).year === currentYr && getUSWeekInfo(d).week === Number(weekNum)) hasMw = true;
-                        }
-                        if (item.we && item.we !== 'Absent' && item.we !== 'Approved' && item.we.includes('-')) {
-                            const d = parseUsOrIsoDate(item.we);
-                            if (d && getUSWeekInfo(d).year === currentYr && getUSWeekInfo(d).week === Number(weekNum)) hasWe = true;
-                        }
-                    });
-                });
             }
 
             let missingTag = '';
