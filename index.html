@@ -2912,20 +2912,26 @@
 
             const missingListEl = document.getElementById('weeklyModalMissingList');
             if (is309) {
-                const fullAbsentList = withoutRecord.filter(item => item.missingTag === 'MW & WE');
-                const semiAbsentList = withoutRecord.filter(item => item.missingTag !== 'MW & WE');
+               const fullAbsentList = withoutRecord.filter(item => item.missingTag === 'MW & WE');
+            const semiAbsentList = withoutRecord.filter(item => item.missingTag !== 'MW & WE');
 
-                const sortByPurokAndName = (a, b) => {
-                    const pA = PUROK_LIST.indexOf(a.member.purok);
-                    const pB = PUROK_LIST.indexOf(b.member.purok);
-                    if (pA !== pB) return pA - pB;
-                    return (a.member.fullName || '').localeCompare(b.member.fullName || '');
-                };
-                fullAbsentList.sort(sortByPurokAndName);
-                semiAbsentList.sort(sortByPurokAndName);
+            // Kwentuhin ang porsyento batay sa total na target members
+            const totalTarget = targetMembers.length;
+            const fullAbsentPct = totalTarget > 0 ? Math.round((fullAbsentList.length / totalTarget) * 100) : 0;
+            const semiAbsentPct = totalTarget > 0 ? Math.round((semiAbsentList.length / totalTarget) * 100) : 0;
 
-                if (missingHeaderEl) {
-                    missingHeaderEl.innerHTML = `FULL ABSENT (<span id="weeklyModalFullAbsentCount">${fullAbsentList.length}</span>) • SEMI-ABSENT (<span id="weeklyModalSemiAbsentCount">${semiAbsentList.length}</span>)`;
+            const sortByPurokAndName = (a, b) => {
+                const pA = PUROK_LIST.indexOf(a.member.purok);
+                const pB = PUROK_LIST.indexOf(b.member.purok);
+                if (pA !== pB) return pA - pB;
+                return (a.member.fullName || '').localeCompare(b.member.fullName || '');
+            };
+            fullAbsentList.sort(sortByPurokAndName);
+            semiAbsentList.sort(sortByPurokAndName);
+
+            if (missingHeaderEl) {
+                missingHeaderEl.innerHTML = `FULL ABSENT (<span id="weeklyModalFullAbsentCount">${fullAbsentList.length}</span> • ${fullAbsentPct}%) • SEMI-ABSENT (<span id="weeklyModalSemiAbsentCount">${semiAbsentList.length}</span> • ${semiAbsentPct}%)`;
+            }
                 }
 
                 if (withoutRecord.length === 0) {
@@ -3808,11 +3814,25 @@
                 }
                 names309El.innerHTML = `<span class="text-slate-400 italic col-span-full">No applicable members for Week ${targetWeek309}</span>`;
             } else {
-                const fullAbsent309 = missing309.filter(item => item.missingTag === 'MW & WE');
-                const semiAbsent309 = missing309.filter(item => item.missingTag !== 'MW & WE');
+const fullAbsent309 = missing309.filter(item => item.missingTag === 'MW & WE');
+            const semiAbsent309 = missing309.filter(item => item.missingTag !== 'MW & WE');
 
+            const totalApp = applicable309Members.length;
+            const fullAbsentPct = totalApp > 0 ? Math.round((fullAbsent309.length / totalApp) * 100) : 0;
+            const semiAbsentPct = totalApp > 0 ? Math.round((semiAbsent309.length / totalApp) * 100) : 0;
+
+            const missingHeader309El = document.getElementById('stat309MissingHeader');
+            const names309El = document.getElementById('stat309MissingNames');
+            if (applicable309Members.length === 0) {
                 if (missingHeader309El) {
-                    missingHeader309El.innerHTML = `FULL ABSENT (<span id="stat309FullAbsentCount">${fullAbsent309.length}</span>) • SEMI (<span id="stat309SemiAbsentCount">${semiAbsent309.length}</span>)`;
+                    missingHeader309El.innerHTML = `FULL ABSENT (0 - 0%) • SEMI (0 - 0%)`;
+                }
+                if (names309El) {
+                    names309El.innerHTML = `<span class="text-slate-400 italic">No active members in scope</span>`;
+                }
+            } else {
+                if (missingHeader309El) {
+                    missingHeader309El.innerHTML = `FULL ABSENT (<span id="stat309FullAbsentCount">${fullAbsent309.length}</span> • ${fullAbsentPct}%) • SEMI (<span id="stat309SemiAbsentCount">${semiAbsent309.length}</span> • ${semiAbsentPct}%)`;
                 }
 
                 if (missing309.length === 0) {
