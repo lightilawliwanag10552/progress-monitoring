@@ -661,6 +661,8 @@
                     <option value="Inactive">Inactive (1mo+)</option>
                     <option value="WithRemarks">With Remarks / Notes</option>
                     <option value="NoRemarks">No Remarks / Notes</option>
+                    <option value="CompleteReqs">Requirements: Complete</option>
+                    <option value="IncompleteReqs">Requirements: Incomplete</option>
                 </select>
                 <select id="efFilter" onchange="resetPageAndRender()" class="flex-1 md:w-40 px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
                     <option value="ALL">All EF Status</option>
@@ -677,6 +679,8 @@
                     <option value="activity_active">Sort: Active First</option>
                     <option value="activity_inactive">Sort: Inactive First</option>
                     <option value="with_remarks">Sort: With Remarks First</option>
+                    <option value="reqs_incomplete">Sort: Reqs Incomplete First</option>
+                    <option value="reqs_complete">Sort: Reqs Complete First</option>
                     <option value="c309_desc">Sort: Pagsamba 309 (High–Low)</option>
                     <option value="lessons_desc">Sort: Doktrina 303 (High–Low)</option>
                     <option value="recent">Sort: Recently Added</option>
@@ -857,6 +861,20 @@
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Remarks / Notes</label>
                     <textarea id="inputNotes" rows="3" onkeydown="handleRemarksKeydown(event)" placeholder="Add any specific remarks or notes... (Enter / Shift+Enter for next line)" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:bg-white whitespace-pre-wrap"></textarea>
+                </div>
+
+                <!-- Requirements Checklist in Member Modal -->
+                <div class="p-3.5 rounded-xl border border-sky-200 bg-sky-50/50 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-sky-950 flex items-center gap-1.5">
+                            <i data-lucide="list-checks" class="w-3.5 h-3.5 text-sky-700"></i> Requirements Checklist
+                        </label>
+                        <button type="button" id="btnManageReqsFromEdit" onclick="openReqsFromMemberModal()" class="admin-only inline-flex items-center gap-1 text-xs font-bold text-sky-700 hover:text-sky-900 cursor-pointer">
+                            <i data-lucide="external-link" class="w-3 h-3"></i> Manage Requirements
+                        </button>
+                    </div>
+                    <div id="memberModalReqsPreview" class="text-xs space-y-1 bg-white border border-sky-200 rounded-lg p-2.5 max-h-36 overflow-y-auto">
+                    </div>
                 </div>
 
                 <!-- Member Picture & QR Code Uploads -->
@@ -1236,6 +1254,71 @@
         </div>
     </div>
 
+    <!-- Requirements Checklist Management Modal (Admin Only to Edit/Add, but View Mode can check from card) -->
+    <div id="requirementsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-100 flex flex-col max-h-[90vh]">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-gradient-to-r from-sky-50/70 to-white">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                        <i data-lucide="list-checks" class="w-5 h-5"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 id="requirementsModalName" class="text-base font-bold text-slate-900 truncate">Manage Requirements</h3>
+                        <p id="requirementsModalSub" class="text-xs text-slate-500 truncate">Member Name • Purok</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeRequirementsModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            
+            <div class="p-6 overflow-y-auto flex-1 space-y-4">
+                <!-- Add new requirement input (Admin Only) -->
+                <div class="admin-only-block bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700">Add New Requirement</label>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="newRequirementInput" onkeydown="if(event.key==='Enter'){event.preventDefault();addRequirementItem();}" placeholder="Maglagay ng bagong requirement..." class="flex-1 px-3.5 py-2 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500/30">
+                        <button type="button" onclick="addRequirementItem()" class="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition cursor-pointer flex items-center gap-1 shrink-0">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-1.5 pt-1 flex-wrap">
+                        <span class="text-[11px] text-slate-500">Quick add:</span>
+                        <button type="button" onclick="quickAddRequirementPreset('Marriage Certificate')" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 hover:bg-sky-50 hover:text-sky-700 cursor-pointer">+ Marriage Cert</button>
+                        <button type="button" onclick="quickAddRequirementPreset('2x2 ID Picture')" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 hover:bg-sky-50 hover:text-sky-700 cursor-pointer">+ 2x2 ID Pic</button>
+                        <button type="button" onclick="quickAddRequirementPreset('Barangay Clearance')" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 hover:bg-sky-50 hover:text-sky-700 cursor-pointer">+ Brgy Clearance</button>
+                    </div>
+                </div>
+
+                <!-- Existing Requirements List -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-xs font-bold uppercase tracking-wider text-slate-700">Checklist Items</label>
+                        <span id="requirementsModalCount" class="text-xs font-bold text-sky-700">0 / 0 Completed</span>
+                    </div>
+                    <div id="requirementsModalList" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+
+                <!-- Template Utilities (Admin Only) -->
+                <div class="admin-only-flex items-center justify-between pt-2 border-t border-slate-100 flex-wrap gap-2 text-xs">
+                    <button type="button" onclick="resetToDefaultRequirements()" class="text-sky-700 hover:text-sky-900 font-bold flex items-center gap-1 cursor-pointer">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset to Default Requirements
+                    </button>
+                    <button type="button" onclick="applyRequirementsToAllMembers()" class="text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 cursor-pointer" title="I-apply ang ganitong listahan ng requirements sa LAHAT ng members">
+                        <i data-lucide="copy-check" class="w-3.5 h-3.5"></i> Apply Checklist to All Members
+                    </button>
+                </div>
+            </div>
+
+            <div class="px-6 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-between shrink-0">
+                <span class="text-[11px] text-slate-500 italic">Pwedeng i-check kahit sa View Mode</span>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeRequirementsModal()" class="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">Done</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ≤304 (For ≤304) Member Preview Modal -->
     <div id="for304PreviewModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-100 flex flex-col max-h-[88vh]">
@@ -1278,6 +1361,17 @@
                     </div>
                     <div id="for304PreviewRemarksBox" class="remarks-text text-xs font-bold text-slate-900 bg-white border border-amber-200 rounded-lg p-3 leading-relaxed min-h-[56px]">
                         <span class="text-slate-400 italic font-normal">No remarks recorded yet.</span>
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-xl bg-sky-50/80 border border-sky-200 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-sky-950 flex items-center gap-1.5">
+                            <i data-lucide="list-checks" class="w-3.5 h-3.5 text-sky-700"></i> Requirements Checklist
+                        </span>
+                        <span id="for304PreviewReqsBadge" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-sky-600 text-white">0 / 0</span>
+                    </div>
+                    <div id="for304PreviewReqsList" class="bg-white border border-sky-200 rounded-lg p-3 space-y-1.5 max-h-40 overflow-y-auto">
                     </div>
                 </div>
             </div>
@@ -1447,6 +1541,63 @@
         };
         let PUROK_NAMES = { ...DEFAULT_PUROK_NAMES };
 
+        // DEFAULT REQUIREMENTS CHECKLIST
+        const DEFAULT_REQUIREMENTS = [
+            { id: 'req_300', title: '300 Orientation Checklist', completed: false },
+            { id: 'req_301', title: '301 Personal Information', completed: false },
+            { id: 'req_310', title: '310 Patotoo ng Dinoktrinahan', completed: false },
+            { id: 'req_birth_cert', title: 'Birth Certificate', completed: false },
+            { id: 'req_parental_consent', title: 'Parental Consent (kung 12-17 years old)', completed: false }
+        ];
+
+        function normalizeMemberRequirements(member) {
+            if (!member) return;
+            if (!Array.isArray(member.requirements)) {
+                const list = DEFAULT_REQUIREMENTS.map((r, idx) => ({
+                    id: r.id || `req_${Date.now()}_${idx}_${Math.random().toString(36).substring(2, 6)}`,
+                    title: r.title,
+                    completed: false,
+                    completedAt: null
+                }));
+                if (typeof member.notes === 'string') {
+                    const notesLower = member.notes.toLowerCase();
+                    list.forEach(item => {
+                        const titleLower = item.title.toLowerCase();
+                        if (notesLower.includes(`☑️${titleLower}`) || notesLower.includes(`[x] ${titleLower}`) || notesLower.includes(`✓ ${titleLower}`) || notesLower.includes(`[✓] ${titleLower}`)) {
+                            item.completed = true;
+                            item.completedAt = Date.now();
+                        }
+                    });
+                }
+                member.requirements = list;
+            } else {
+                member.requirements = member.requirements.map((item, idx) => {
+                    if (typeof item === 'string') {
+                        return {
+                            id: `req_${Date.now()}_${idx}_${Math.random().toString(36).substring(2, 6)}`,
+                            title: item,
+                            completed: false,
+                            completedAt: null
+                        };
+                    }
+                    return {
+                        id: item.id || `req_${Date.now()}_${idx}_${Math.random().toString(36).substring(2, 6)}`,
+                        title: item.title || '',
+                        completed: Boolean(item.completed),
+                        completedAt: item.completedAt || null
+                    };
+                });
+            }
+        }
+
+        function getMemberRequirements(member) {
+            if (!member) return [];
+            if (!Array.isArray(member.requirements)) {
+                normalizeMemberRequirements(member);
+            }
+            return member.requirements;
+        }
+
         const PUROK_THEMES = {
             'PUROK 1':  { active: 'bg-blue-600 text-white border-blue-600', inactive: 'bg-blue-50 text-blue-900 border-blue-200 hover:bg-blue-100', badge: 'bg-blue-100 text-blue-800 border-blue-200', dot: 'bg-blue-600', cardBorder: 'border-l-4 border-l-blue-500' },
             'PUROK 2':  { active: 'bg-emerald-600 text-white border-emerald-600', inactive: 'bg-emerald-50 text-emerald-900 border-emerald-200 hover:bg-emerald-100', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200', dot: 'bg-emerald-600', cardBorder: 'border-l-4 border-l-emerald-500' },
@@ -1531,6 +1682,7 @@
                     if (!m.baptismStatus) m.baptismStatus = 'Pending';
                     if (!m.baptismDate) m.baptismDate = '';
                     normalizeMemberC309Structure(m);
+                    normalizeMemberRequirements(m);
 
                     // Preserve local 309 edits if recently edited locally within 10 seconds
                     const recent309Ts = recentlyEdited309Map[m.id] || 0;
@@ -1576,8 +1728,8 @@
             }
         }
 
-        function persistMembers(targetMemberId = null, allowViewRemarksSave = false) {
-            if (!isAdmin && !allowViewRemarksSave) return;
+        function persistMembers(targetMemberId = null, allowViewModeSave = false) {
+            if (!isAdmin && !allowViewModeSave) return;
             persistMembersLocal();
             if (!isSyncingFromCloud) {
                 isSavingToCloud = true;
@@ -3286,6 +3438,7 @@
                             if (!m.baptismStatus) m.baptismStatus = 'Pending';
                             if (!m.baptismDate) m.baptismDate = '';
                             normalizeMemberC309Structure(m);
+                            normalizeMemberRequirements(m);
                             return m;
                         });
                     }
@@ -4373,10 +4526,14 @@
 
                 const inactiveStatus = isMemberInactive(m);
                 const hasNotes = !!(m.notes && m.notes.trim().length > 0);
+                const mReqs = getMemberRequirements(m);
+                const isReqsAllDone = mReqs.length > 0 && mReqs.every(r => r.completed);
                 if (activityVal === 'Active' && inactiveStatus) return false;
                 if (activityVal === 'Inactive' && !inactiveStatus) return false;
                 if (activityVal === 'WithRemarks' && !hasNotes) return false;
                 if (activityVal === 'NoRemarks' && hasNotes) return false;
+                if (activityVal === 'CompleteReqs' && !isReqsAllDone) return false;
+                if (activityVal === 'IncompleteReqs' && isReqsAllDone) return false;
 
                 const memberEf = m.efStatus || 'Approved';
                 if (efVal !== 'ALL' && memberEf !== efVal) return false;
@@ -4438,6 +4595,22 @@
                 }
                 if (sortVal === 'with_remarks') {
                     if (remB !== remA) return remB - remA;
+                    return (a.fullName || '').localeCompare(b.fullName || '');
+                }
+                if (sortVal === 'reqs_incomplete') {
+                    const reqA = getMemberRequirements(a);
+                    const reqB = getMemberRequirements(b);
+                    const doneA = reqA.filter(r => r.completed).length;
+                    const doneB = reqB.filter(r => r.completed).length;
+                    if (doneA !== doneB) return doneA - doneB;
+                    return (a.fullName || '').localeCompare(b.fullName || '');
+                }
+                if (sortVal === 'reqs_complete') {
+                    const reqA = getMemberRequirements(a);
+                    const reqB = getMemberRequirements(b);
+                    const doneA = reqA.filter(r => r.completed).length;
+                    const doneB = reqB.filter(r => r.completed).length;
+                    if (doneB !== doneA) return doneB - doneA;
                     return (a.fullName || '').localeCompare(b.fullName || '');
                 }
                 if (sortVal === 'c309_desc') return cB - cA;
@@ -4574,14 +4747,53 @@
 
                 const hasNotes = !!(member.notes && member.notes.trim().length > 0);
                 const notesHtml = hasNotes
-                    ? `<button type="button" onclick="openNotesModal('${member.id}')" title="Click to edit remarks" class="mt-2 inline-flex items-start gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100/80 border border-amber-200 text-xs text-slate-900 text-left transition cursor-pointer max-w-full">
+                    ? `<button type="button" onclick="openNotesModal('${member.id}')" title="Click to edit remarks" class="inline-flex items-start gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100/80 border border-amber-200 text-xs text-slate-900 text-left transition cursor-pointer max-w-full">
                         <i data-lucide="sticky-note" class="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5"></i>
                         <span class="remarks-text font-bold leading-snug text-slate-900">${escapeHtml(member.notes)}</span>
                         <i data-lucide="pencil" class="w-3 h-3 text-amber-700 shrink-0 ml-1 mt-0.5"></i>
                        </button>`
-                    : `<button type="button" onclick="openNotesModal('${member.id}')" title="Add remarks / notes" class="remarks-access mt-2 items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 hover:bg-amber-50 border border-dashed border-slate-300 hover:border-amber-300 text-[11px] font-semibold text-slate-500 hover:text-amber-700 transition cursor-pointer">
+                    : `<button type="button" onclick="openNotesModal('${member.id}')" title="Add remarks / notes" class="remarks-access items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 hover:bg-amber-50 border border-dashed border-slate-300 hover:border-amber-300 text-[11px] font-semibold text-slate-500 hover:text-amber-700 transition cursor-pointer">
                         <i data-lucide="plus" class="w-3 h-3"></i> Add Remarks
                        </button>`;
+
+                const reqs = getMemberRequirements(member);
+                const totalReqs = reqs.length;
+                const completedReqs = reqs.filter(r => r.completed).length;
+                const isAllCompleted = totalReqs > 0 && completedReqs === totalReqs;
+
+                const requirementsItemsHtml = totalReqs === 0
+                    ? `<div class="text-[11px] text-slate-400 italic py-0.5">Walang requirements na nakalista.</div>`
+                    : reqs.map(item => `
+                        <label class="flex items-start gap-2 text-[11px] leading-snug select-none cursor-pointer group py-0.5" onclick="event.stopPropagation()">
+                            <input type="checkbox"
+                                   ${item.completed ? 'checked' : ''}
+                                   onchange="toggleMemberRequirement('${member.id}', '${item.id}', event)"
+                                   class="mt-0.5 rounded text-sky-600 focus:ring-sky-500 cursor-pointer w-3.5 h-3.5 border-slate-300 shrink-0 accent-sky-600">
+                            <span class="${item.completed ? 'text-slate-400 line-through font-normal' : 'text-slate-800 font-semibold group-hover:text-slate-950'} transition-colors break-words">
+                                ${escapeHtml(item.title)}
+                            </span>
+                        </label>
+                    `).join('');
+
+                const requirementsHtml = `
+                    <div class="requirements-box inline-flex flex-col p-2.5 rounded-xl border ${isAllCompleted ? 'border-emerald-200 bg-emerald-50/40 hover:bg-emerald-50/60' : 'border-sky-200/90 bg-sky-50/40 hover:bg-sky-50/60'} transition min-w-[210px] max-w-full">
+                        <div class="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b ${isAllCompleted ? 'border-emerald-200/60' : 'border-sky-200/60'}">
+                            <div class="flex items-center gap-1.5">
+                                <i data-lucide="list-checks" class="w-3.5 h-3.5 ${isAllCompleted ? 'text-emerald-700' : 'text-sky-700'} shrink-0"></i>
+                                <span class="text-xs font-extrabold text-slate-900 tracking-tight">Requirements</span>
+                                <span class="text-[10px] font-black px-1.5 py-0.5 rounded-md ${isAllCompleted ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-white text-sky-800 border border-sky-200'}">
+                                    ${completedReqs}/${totalReqs}
+                                </span>
+                            </div>
+                            <button type="button" onclick="openRequirementsModal('${member.id}')" title="Edit / Add Requirements (Admin Only)" class="admin-only p-1 rounded hover:bg-sky-100 text-slate-500 hover:text-sky-800 transition cursor-pointer shrink-0">
+                                <i data-lucide="pencil" class="w-3 h-3"></i>
+                            </button>
+                        </div>
+                        <div class="space-y-1">
+                            ${requirementsItemsHtml}
+                        </div>
+                    </div>
+                `;
 
                 return `
                     <div class="bg-white rounded-2xl border border-slate-200/90 ${pTheme.cardBorder} p-4 sm:p-5 shadow-xs hover:shadow-md transition">
@@ -4612,7 +4824,10 @@
                                         ${tigilBadgeHtml}
                                         ${absentWeeksBadgeHtml}
                                     </div>
-                                    ${notesHtml}
+                                    <div class="flex flex-wrap items-start gap-2.5 mt-2.5 max-w-full">
+                                        ${notesHtml}
+                                        ${requirementsHtml}
+                                    </div>
                                 </div>
                             </div>
 
@@ -4837,6 +5052,7 @@
             currentFormPicDataUrl = '';
             updateQrFormPreview();
             updatePicFormPreview();
+            renderMemberModalReqsPreview();
             const modal = document.getElementById('memberModal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -4886,6 +5102,7 @@
             currentFormPicDataUrl = member.picDataUrl || '';
             updateQrFormPreview();
             updatePicFormPreview();
+            renderMemberModalReqsPreview(member.id);
             const modal = document.getElementById('memberModal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -5155,6 +5372,12 @@
                     baptismDate: '',
                     tigilStatus,
                     notes,
+                    requirements: DEFAULT_REQUIREMENTS.map((r, i) => ({
+                        id: 'req_' + Date.now() + '_' + i + '_' + Math.random().toString(36).substring(2, 6),
+                        title: r.title,
+                        completed: false,
+                        completedAt: null
+                    })),
                     qrDataUrl: currentFormQrDataUrl,
                     picDataUrl: currentFormPicDataUrl,
                     l303: {},
@@ -5224,6 +5447,331 @@
             textarea.focus();
         }
 
+        let activeReqMemberId = null;
+
+        function toggleMemberRequirement(memberId, reqId, event) {
+            if (event) event.stopPropagation();
+            const member = members.find(m => m.id === memberId);
+            if (!member) return;
+            const reqs = getMemberRequirements(member);
+            const item = reqs.find(r => r.id === reqId);
+            if (!item) return;
+
+            item.completed = !item.completed;
+            item.completedAt = item.completed ? Date.now() : null;
+            member.requirements = reqs;
+            member.updatedAt = Date.now();
+
+            // Persist (allowed in both Admin and View Mode)
+            persistMembers(member.id, true);
+            renderMembers();
+            showToast(item.completed ? `Checked: ${item.title}` : `Unchecked: ${item.title}`);
+        }
+
+        function openRequirementsModal(memberId) {
+            if (!isAdmin) {
+                showToast('Admin Mode is required to edit or add requirements.');
+                return;
+            }
+            const member = members.find(m => m.id === memberId);
+            if (!member) return;
+            activeReqMemberId = memberId;
+            normalizeMemberRequirements(member);
+
+            document.getElementById('requirementsModalName').textContent = `Requirements — ${member.fullName}`;
+            document.getElementById('requirementsModalSub').textContent = `${member.purok} • ${member.purokGrupo}`;
+            const input = document.getElementById('newRequirementInput');
+            if (input) input.value = '';
+
+            renderRequirementsModalList();
+
+            const modal = document.getElementById('requirementsModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+            setTimeout(() => {
+                if (input) input.focus();
+            }, 50);
+        }
+
+        function closeRequirementsModal() {
+            const modal = document.getElementById('requirementsModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            activeReqMemberId = null;
+        }
+
+        function renderRequirementsModalList() {
+            if (!activeReqMemberId) return;
+            const member = members.find(m => m.id === activeReqMemberId);
+            if (!member) return;
+
+            const reqs = getMemberRequirements(member);
+            const total = reqs.length;
+            const done = reqs.filter(r => r.completed).length;
+
+            const countEl = document.getElementById('requirementsModalCount');
+            if (countEl) {
+                countEl.textContent = `${done} / ${total} Completed`;
+                countEl.className = done === total && total > 0 ? 'text-xs font-bold text-emerald-700' : 'text-xs font-bold text-sky-700';
+            }
+
+            const listEl = document.getElementById('requirementsModalList');
+            if (!listEl) return;
+
+            if (reqs.length === 0) {
+                listEl.innerHTML = `<p class="text-xs text-slate-400 italic py-2 text-center">Walang requirements na nakalista. Magdagdag gamit ang box sa itaas.</p>`;
+                return;
+            }
+
+            listEl.innerHTML = reqs.map((item, idx) => `
+                <div class="flex items-center gap-2 p-2 rounded-xl border ${item.completed ? 'border-emerald-200 bg-emerald-50/30' : 'border-slate-200 bg-white'} transition group">
+                    <input type="checkbox" ${item.completed ? 'checked' : ''} onchange="toggleReqItemInModal('${item.id}')" title="Mark complete/incomplete" class="w-4 h-4 rounded text-sky-600 focus:ring-sky-500 cursor-pointer shrink-0 accent-sky-600">
+                    <input type="text" value="${escapeHtml(item.title)}" onchange="updateReqTitleInModal('${item.id}', this.value)" placeholder="Requirement title..." class="flex-1 px-2 py-1 text-xs font-medium text-slate-900 bg-transparent border border-transparent hover:border-slate-300 focus:border-sky-500 rounded-lg focus:outline-none focus:bg-white transition ${item.completed ? 'line-through text-slate-500' : ''}">
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="moveReqItemInModal('${item.id}', -1)" ${idx === 0 ? 'disabled' : ''} title="Move Up" class="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-20 disabled:cursor-not-allowed cursor-pointer rounded">
+                            <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button type="button" onclick="moveReqItemInModal('${item.id}', 1)" ${idx === reqs.length - 1 ? 'disabled' : ''} title="Move Down" class="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-20 disabled:cursor-not-allowed cursor-pointer rounded">
+                            <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button type="button" onclick="deleteReqItemInModal('${item.id}')" title="Delete requirement" class="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition cursor-pointer">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function toggleReqItemInModal(reqId) {
+            if (!activeReqMemberId) return;
+            const member = members.find(m => m.id === activeReqMemberId);
+            if (!member) return;
+            const reqs = getMemberRequirements(member);
+            const item = reqs.find(r => r.id === reqId);
+            if (!item) return;
+
+            item.completed = !item.completed;
+            item.completedAt = item.completed ? Date.now() : null;
+            member.updatedAt = Date.now();
+
+            persistMembers(member.id, true);
+            renderRequirementsModalList();
+            renderMembers();
+        }
+
+        function addRequirementItem() {
+            if (!isAdmin) return;
+            if (!activeReqMemberId) return;
+            const input = document.getElementById('newRequirementInput');
+            if (!input) return;
+            const title = input.value.trim();
+            if (!title) return;
+
+            const member = members.find(m => m.id === activeReqMemberId);
+            if (!member) return;
+            const reqs = getMemberRequirements(member);
+
+            const newItem = {
+                id: 'req_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
+                title,
+                completed: false,
+                completedAt: null
+            };
+            reqs.push(newItem);
+            member.requirements = reqs;
+            member.updatedAt = Date.now();
+
+            persistMembers(member.id);
+            input.value = '';
+            renderRequirementsModalList();
+            renderMembers();
+            showToast('Added requirement: ' + title);
+            input.focus();
+        }
+
+        function quickAddRequirementPreset(title) {
+            if (!isAdmin) return;
+            if (!activeReqMemberId) return;
+            const member = members.find(m => m.id === activeReqMemberId);
+            if (!member) return;
+            const reqs = getMemberRequirements(member);
+
+            if (reqs.some(r => r.title.toLowerCase() === title.toLowerCase())) {
+                showToast(`Nasa listahan na ang "${title}"`);
+                return;
+            }
+
+            reqs.push({
+                id: 'req_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
+                title,
+                completed: false,
+                completedAt: null
+            });
+            member.requirements = reqs;
+            member.updatedAt = Date.now();
+
+            persistMembers(member.id);
+            renderRequirementsModalList();
+            renderMembers();
+            showToast('Added requirement: ' + title);
+        }
+
+        function updateReqTitleInModal(reqId, newTitle) {
+            if (!isAdmin) return;
+            if (!activeReqMemberId) return;
+            const member = members.find(m => m.id === activeReqMemberId);
+            if (!member) return;
+            const reqs = getMemberRequirements(member);
+            const item = reqs.find(r => r.id === reqId);
+            if (!item) return;
+
+            const trimmed = newTitle.trim();
+            if (!trimmed) {
+                deleteReqItemInModal(reqId);
+                return;
+            }
+            item.title = trimmed;
+            member.updatedAt = Date.now();
+
+            persistMembers(member.id);
+            renderRequirementsModalList();
+            renderMembers();
+            showToast('Updated requirement title');
+        }
+
+        function deleteReqItemInModal(reqId) {
+            if (!isAdmin) return;
+            if (!activeReqMemberId) return;
+            const member = members.find(m => m.id === activeReqMemberId);
+            if (!member) return;
+            const reqs = getMemberRequirements(member);
+            member.requirements = reqs.filter(r => r.id !== reqId);
+            member.updatedAt = Date.now();
+
+            persistMembers(member.id);
+            renderRequirementsModalList();
+            renderMembers();
+            showToast('Deleted requirement');
+        }
+
+        function moveReqItemInModal(reqId, direction) {
+            if (!isAdmin) return;
+            if (!activeReqMemberId) return;
+            const member = members.find(m => m.id === activeReqMemberId);
+            if (!member) return;
+            const reqs = getMemberRequirements(member);
+            const idx = reqs.findIndex(r => r.id === reqId);
+            if (idx < 0) return;
+
+            const targetIdx = idx + direction;
+            if (targetIdx < 0 || targetIdx >= reqs.length) return;
+
+            const temp = reqs[idx];
+            reqs[idx] = reqs[targetIdx];
+            reqs[targetIdx] = temp;
+            member.requirements = reqs;
+            member.updatedAt = Date.now();
+
+            persistMembers(member.id);
+            renderRequirementsModalList();
+            renderMembers();
+        }
+
+        function resetToDefaultRequirements() {
+            if (!isAdmin) return;
+            if (!activeReqMemberId) return;
+            if (!confirm('I-reset sa standard default requirements ang miyembrong ito?')) return;
+
+            const member = members.find(m => m.id === activeReqMemberId);
+            if (!member) return;
+
+            member.requirements = DEFAULT_REQUIREMENTS.map((r, i) => ({
+                id: 'req_' + Date.now() + '_' + i + '_' + Math.random().toString(36).substring(2, 6),
+                title: r.title,
+                completed: false,
+                completedAt: null
+            }));
+            member.updatedAt = Date.now();
+
+            persistMembers(member.id);
+            renderRequirementsModalList();
+            renderMembers();
+            showToast('Reset to default requirements');
+        }
+
+        function applyRequirementsToAllMembers() {
+            if (!isAdmin) return;
+            if (!activeReqMemberId) return;
+            const member = members.find(m => m.id === activeReqMemberId);
+            if (!member) return;
+
+            const templateReqs = getMemberRequirements(member);
+            if (templateReqs.length === 0) {
+                showToast('Walang requirements sa template');
+                return;
+            }
+
+            if (!confirm(`I-apply ang template (${templateReqs.length} items) sa LAHAT ng ${members.length} members? Pananatilihin ang checked status kung tugma ang requirement.`)) return;
+
+            members.forEach(m => {
+                const existingReqs = getMemberRequirements(m);
+                const existingCompletedMap = new Map();
+                existingReqs.forEach(r => {
+                    if (r.completed) existingCompletedMap.set(r.title.toLowerCase().trim(), true);
+                });
+
+                m.requirements = templateReqs.map((tmpl, idx) => {
+                    const isDone = existingCompletedMap.has(tmpl.title.toLowerCase().trim());
+                    return {
+                        id: 'req_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).substring(2, 6),
+                        title: tmpl.title,
+                        completed: isDone,
+                        completedAt: isDone ? Date.now() : null
+                    };
+                });
+                m.updatedAt = Date.now();
+            });
+
+            persistMembers();
+            renderAll();
+            showToast(`Inapply ang requirements sa lahat ng ${members.length} members!`);
+        }
+
+        function openReqsFromMemberModal() {
+            const editId = document.getElementById('editMemberId')?.value;
+            if (editId) {
+                closeMemberModal();
+                openRequirementsModal(editId);
+            } else {
+                showToast('I-save muna ang bagong member bago mag-customize ng requirements.');
+            }
+        }
+
+        function renderMemberModalReqsPreview(memberId = null) {
+            const previewEl = document.getElementById('memberModalReqsPreview');
+            if (!previewEl) return;
+
+            let reqs = [];
+            if (memberId) {
+                const m = members.find(x => x.id === memberId);
+                if (m) reqs = getMemberRequirements(m);
+            }
+            if (reqs.length === 0) {
+                reqs = DEFAULT_REQUIREMENTS;
+            }
+
+            previewEl.innerHTML = reqs.map(r => `
+                <div class="flex items-center gap-2 py-0.5 text-slate-700">
+                    <span class="w-3.5 h-3.5 rounded flex items-center justify-center border ${r.completed ? 'bg-sky-600 border-sky-600 text-white' : 'border-slate-300 bg-white'} shrink-0 text-[10px]">
+                        ${r.completed ? '✓' : ''}
+                    </span>
+                    <span class="${r.completed ? 'line-through text-slate-400' : 'font-medium'} truncate">${escapeHtml(r.title)}</span>
+                </div>
+            `).join('');
+        }
+
         function openFor304PreviewModal(memberId) {
             const member = members.find(m => m.id === memberId);
             if (!member) return;
@@ -5274,6 +5822,28 @@
                     closeFor304PreviewModal();
                     openNotesModal(member.id);
                 };
+            }
+
+            const reqs = getMemberRequirements(member);
+            const totalR = reqs.length;
+            const completedR = reqs.filter(r => r.completed).length;
+            const badgeEl = document.getElementById('for304PreviewReqsBadge');
+            if (badgeEl) {
+                badgeEl.textContent = `${completedR} / ${totalR}`;
+                badgeEl.className = completedR === totalR && totalR > 0 ? 'px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-600 text-white' : 'px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-sky-600 text-white';
+            }
+            const listEl = document.getElementById('for304PreviewReqsList');
+            if (listEl) {
+                if (totalR === 0) {
+                    listEl.innerHTML = `<span class="text-slate-400 italic font-normal text-xs">No requirements recorded.</span>`;
+                } else {
+                    listEl.innerHTML = reqs.map(r => `
+                        <label class="flex items-start gap-2 text-xs leading-snug cursor-pointer select-none group py-0.5" onclick="event.stopPropagation()">
+                            <input type="checkbox" ${r.completed ? 'checked' : ''} onchange="toggleMemberRequirement('${member.id}', '${r.id}', event); openFor304PreviewModal('${member.id}');" class="mt-0.5 rounded text-sky-600 focus:ring-sky-500 cursor-pointer w-3.5 h-3.5 border-slate-300 shrink-0 accent-sky-600">
+                            <span class="${r.completed ? 'text-slate-400 line-through' : 'text-slate-800 font-semibold group-hover:text-slate-950'} transition-colors break-words">${escapeHtml(r.title)}</span>
+                        </label>
+                    `).join('');
+                }
             }
 
             const modal = document.getElementById('for304PreviewModal');
@@ -5830,7 +6400,10 @@
                 try {
                     const imported = JSON.parse(e.target.result);
                     if (Array.isArray(imported)) {
-                        imported.forEach(m => normalizeMemberC309Structure(m));
+                        imported.forEach(m => {
+                            normalizeMemberC309Structure(m);
+                            normalizeMemberRequirements(m);
+                        });
                         members = imported;
                         persistMembers();
                         closeBackupModal();
